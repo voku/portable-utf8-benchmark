@@ -7,6 +7,8 @@
 #
 # A path installs that checkout (as a copy, version 7.0.0); anything else is a Composer constraint. Both projects get
 # the same versions of the other packages where the constraints allow it. Results: <workdir>/<config>.txt
+# Each run installs both projects afresh (a reused workdir could keep an old copy of a path package) and merges only
+# its own rounds. A configuration whose loaded extensions do not match its description is skipped, with a message.
 set -euo pipefail
 
 OLD="$1"
@@ -25,6 +27,7 @@ project() { # <dir> <constraint-or-path>
     else
         printf '{"require":{"voku/portable-utf8":"%s"}}\n' "$2" > "$1/composer.json"
     fi
+    rm -rf "$1/vendor" "$1/composer.lock"
     (cd "$1" && composer update --prefer-dist --no-dev --no-interaction --quiet)
 }
 
@@ -43,14 +46,32 @@ CONFIG[full]="-n $(ext ctype fileinfo iconv intl mbstring)"
 CONFIG[without-mbstring]="-n $(ext ctype fileinfo iconv intl)"
 CONFIG[polyfills-only]="-n $(ext ctype fileinfo)"
 
+# extensions that each configuration must have (+) and must not have (-)
+declare -A EXPECT
+EXPECT[full]="+ctype +fileinfo +iconv +intl +mbstring"
+EXPECT[without-mbstring]="+ctype +fileinfo +iconv +intl -mbstring"
+EXPECT[polyfills-only]="+ctype +fileinfo -iconv -intl -mbstring"
+
 for config in full without-mbstring polyfills-only; do
+    rm -f "$WORK/$config".old.*.json "$WORK/$config".new.*.json "$WORK/$config.old.json" "$WORK/$config.new.json"
+    # shellcheck disable=SC2086
+    mismatch="$($PHP ${CONFIG[$config]} -r 'foreach (array_slice($argv, 1) as $e) { if (extension_loaded(substr($e, 1)) !== ($e[0] === "+")) { echo $e, " "; } }' -- ${EXPECT[$config]})"
+    if [ -n "$mismatch" ]; then
+        echo "Skipped $config: extensions do not match (${mismatch% }; + missing, - loaded)" | tee "$WORK/$config.txt" >&2
+        continue
+    fi
+
+    old_rounds=()
+    new_rounds=()
     for i in $(seq 1 "$ROUNDS"); do
+        old_rounds+=("$WORK/$config.old.$i.json")
+        new_rounds+=("$WORK/$config.new.$i.json")
         # shellcheck disable=SC2086
         $PHP ${CONFIG[$config]} -d memory_limit=1G "$HERE/run.php" "$WORK/old/vendor/autoload.php" "$WORK/$config.old.$i.json" > /dev/null
         # shellcheck disable=SC2086
         $PHP ${CONFIG[$config]} -d memory_limit=1G "$HERE/run.php" "$WORK/new/vendor/autoload.php" "$WORK/$config.new.$i.json" > /dev/null
     done
-    $PHP "$HERE/merge.php" "$WORK/$config.old.json" "$WORK"/"$config".old.*.json
-    $PHP "$HERE/merge.php" "$WORK/$config.new.json" "$WORK"/"$config".new.*.json
+    $PHP "$HERE/merge.php" "$WORK/$config.old.json" "${old_rounds[@]}"
+    $PHP "$HERE/merge.php" "$WORK/$config.new.json" "${new_rounds[@]}"
     $PHP "$HERE/compare.php" "$WORK/$config.old.json" "$WORK/$config.new.json" | tee "$WORK/$config.txt"
 done

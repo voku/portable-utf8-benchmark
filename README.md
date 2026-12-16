@@ -30,6 +30,11 @@ md5 of the result and the number of warnings; `versions/merge.php` keeps the fas
 `versions/compare.php` lists the cases that are slower or faster by a factor (default 1.3), the geometric mean, and
 every case whose result or number of warnings differs. A call that takes longer than 0.2 s is measured once.
 
+Each run installs both projects afresh and merges only its own rounds. A configuration whose loaded extensions do not
+match its list above (e.g. `full` on a PHP without intl) is skipped with a message instead of being measured with a
+polyfill. `run.php`, `merge.php` and `compare.php` exit with an error for a result file that cannot be read, parsed or
+written; `compare.php` also lists the cases that only one version has.
+
 Shared CI runners and cloud machines are noisy: a single round of the same version against itself showed
 differences of up to ±50% for calls under 1 µs. Compare the fastest of several rounds, and treat differences
 below about 1.3x for sub-microsecond calls as noise.
@@ -41,7 +46,8 @@ php footprint/measure.php <project-dir>     # per package: files, bytes, allocat
 php footprint/coldstart.php <project-dir>   # new PHP process per run: autoloader + first and second call
 ```
 
-`measure.php` measures a package that Composer installed from source (a git clone) as `git archive` of the
+Both read the project's `vendor-dir` from its `composer.json` (default `vendor`); `coldstart.php` reports a call that
+throws (e.g. `emoji_encode()` without the emoji data) as failed, not as a timing. `measure.php` measures a package that Composer installed from source (a git clone) as `git archive` of the
 installed commit, which is what a GitHub dist zip contains (without the `export-ignore` paths).
 
 ## `micro/`: single code paths

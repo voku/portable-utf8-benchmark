@@ -11,17 +11,36 @@ declare(strict_types=1);
  * cases, cases whose result or number of warnings differs, and cases that only one version has.
  */
 
-$old = json_decode((string) file_get_contents($argv[1]), true);
-$new = json_decode((string) file_get_contents($argv[2]), true);
+if ($argc < 3) {
+    fwrite(STDERR, "Usage: php versions/compare.php <old.json> <new.json> [threshold=1.3]\n");
+    exit(1);
+}
+
+$load = static function (string $file): array {
+    $content = @file_get_contents($file);
+    $data = $content === false ? null : json_decode($content, true);
+    if (!is_array($data) || $data === []) {
+        fwrite(STDERR, "Not a result file of versions/run.php: {$file}\n");
+        exit(1);
+    }
+
+    return $data;
+};
+$old = $load($argv[1]);
+$new = $load($argv[2]);
 $threshold = (float) ($argv[3] ?? 1.3);
+
+foreach (array_diff_key($old, $new) as $name => $a) {
+    printf("only in old: %s\n", $name);
+}
+foreach (array_diff_key($new, $old) as $name => $b) {
+    printf("only in new: %s\n", $name);
+}
 
 $ratios = [];
 $diffs = [];
-foreach ($old as $name => $a) {
-    $b = $new[$name] ?? null;
-    if ($b === null) {
-        continue;
-    }
+foreach (array_intersect_key($old, $new) as $name => $a) {
+    $b = $new[$name];
 
     if (isset($a['error']) || isset($b['error']) || isset($a['skip']) || isset($b['skip'])) {
         printf("only one version / error: %s: %s | %s\n", $name, $a['error'] ?? $a['skip'] ?? 'ok', $b['error'] ?? $b['skip'] ?? 'ok');

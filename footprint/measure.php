@@ -11,6 +11,8 @@ declare(strict_types=1);
  *
  * Usage: php footprint/measure.php <project-dir> [--json]
  *
+ * The vendor directory is the "vendor-dir" of the project's composer.json (default: vendor).
+ *
  * Reports per package and in total: files, logical bytes (sum of file sizes), allocated bytes (4 KiB blocks per file,
  * as on ext4) and the size of a zip of the files (deflate, like a Composer dist zip).
  */
@@ -22,9 +24,11 @@ if ($argc < 2) {
 
 $project = rtrim($argv[1], '/');
 $json = in_array('--json', $argv, true);
-$installedFile = $project . '/vendor/composer/installed.json';
+$composerJson = json_decode((string) @file_get_contents($project . '/composer.json'), true);
+$vendorDir = $project . '/' . rtrim((string) ($composerJson['config']['vendor-dir'] ?? 'vendor'), '/');
+$installedFile = $vendorDir . '/composer/installed.json';
 if (!is_file($installedFile)) {
-    fwrite(STDERR, "No vendor/composer/installed.json in {$project}\n");
+    fwrite(STDERR, "No {$installedFile}\n");
     exit(1);
 }
 
@@ -38,7 +42,10 @@ function measureDirectory(string $dir): array
 {
     $tmpZip = tempnam(sys_get_temp_dir(), 'fp') . '.zip';
     $zip = new ZipArchive();
-    $zip->open($tmpZip, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+    if ($zip->open($tmpZip, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+        fwrite(STDERR, "Cannot create {$tmpZip}\n");
+        exit(1);
+    }
 
     $files = 0;
     $bytes = 0;
@@ -54,11 +61,25 @@ function measureDirectory(string $dir): array
         $size = $file->getSize();
         $bytes += $size;
         $allocated += (int) (ceil($size / 4096) * 4096);
-        $zip->addFile($file->getPathname(), substr($file->getPathname(), strlen($dir) + 1));
+        if (!$zip->addFile($file->getPathname(), substr($file->getPathname(), strlen($dir) + 1))) {
+            fwrite(STDERR, "Cannot add {$file->getPathname()} to {$tmpZip}\n");
+            exit(1);
+        }
     }
 
-    $zip->close();
-    $zipSize = $files > 0 ? (int) filesize($tmpZip) : 0;
+    if (!$zip->close()) {
+        fwrite(STDERR, "Cannot write {$tmpZip}: {$zip->getStatusString()}\n");
+        exit(1);
+    }
+    $zipSize = 0;
+    if ($files > 0) {
+        clearstatcache(true, $tmpZip);
+        $zipSize = filesize($tmpZip);
+        if ($zipSize === false || $zipSize === 0) {
+            fwrite(STDERR, "Cannot read the size of {$tmpZip}\n");
+            exit(1);
+        }
+    }
     @unlink($tmpZip);
 
     return ['files' => $files, 'bytes' => $bytes, 'allocated' => $allocated, 'zip' => $zipSize];
@@ -67,7 +88,7 @@ function measureDirectory(string $dir): array
 $rows = [];
 $total = ['files' => 0, 'bytes' => 0, 'allocated' => 0, 'zip' => 0];
 foreach ($packages as $package) {
-    $dir = $project . '/vendor/' . $package['name'];
+    $dir = $vendorDir . '/' . $package['name'];
     if (!is_dir($dir)) {
         continue;
     }

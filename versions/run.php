@@ -95,5 +95,9 @@ foreach ($cases as $name => [$method, $args]) {
     $results[$name] = ['ns' => $samples[0], 'med' => $samples[3]] + $result;
 }
 
-file_put_contents($argv[2], json_encode($results, JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE));
+$json = json_encode($results, JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE);
+if ($json === false || file_put_contents($argv[2], $json) === false) {
+    fwrite(STDERR, "Cannot write {$argv[2]}\n");
+    exit(1);
+}
 echo count($results), " cases\n";

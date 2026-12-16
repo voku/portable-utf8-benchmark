@@ -8,19 +8,24 @@ declare(strict_types=1);
  * memory, and the second (warm) call in the same process.
  *
  * Usage: php footprint/coldstart.php <project-dir> [runs=21]
+ *
+ * The vendor directory is the "vendor-dir" of the project's composer.json (default: vendor). A call that throws (e.g.
+ * emoji_encode() without the emoji data) is reported as failed, not as a timing.
  */
 
 $project = rtrim($argv[1] ?? '', '/');
-$runs = (int) ($argv[2] ?? 21);
-if ($project === '' || !is_file($project . '/vendor/autoload.php')) {
-    fwrite(STDERR, "Usage: php footprint/coldstart.php <project-dir> [runs]\n");
+$runs = max(1, (int) ($argv[2] ?? 21));
+$composerJson = $project === '' ? null : json_decode((string) @file_get_contents($project . '/composer.json'), true);
+$vendorDir = $project . '/' . rtrim((string) ($composerJson['config']['vendor-dir'] ?? 'vendor'), '/');
+if ($project === '' || !is_file($vendorDir . '/autoload.php')) {
+    fwrite(STDERR, "Usage: php footprint/coldstart.php <project-dir> [runs] (no autoload.php in {$vendorDir})\n");
     exit(1);
 }
 
 if (getenv('FP_CHILD') === '1') {
     $steps = [];
     $t = hrtime(true);
-    require $project . '/vendor/autoload.php';
+    require $vendorDir . '/autoload.php';
     $steps['autoload'] = hrtime(true) - $t;
 
     $calls = [
@@ -32,19 +37,16 @@ if (getenv('FP_CHILD') === '1') {
         'emoji_encode' => static function () { return \voku\helper\UTF8::emoji_encode('Hi 😀 👍🏼'); },
     ];
     foreach ($calls as $name => $call) {
-        $t = hrtime(true);
-        try {
-            $call();
-        } catch (\Throwable $e) {
-            // e.g. without the emoji data
+        foreach ([$name, $name . ' (2nd)'] as $step) {
+            $t = hrtime(true);
+            try {
+                $call();
+                $steps[$step] = hrtime(true) - $t;
+            } catch (\Throwable $e) {
+                // e.g. emoji_encode() without the emoji data
+                $steps[$step] = 'failed: ' . get_class($e);
+            }
         }
-        $steps[$name] = hrtime(true) - $t;
-        $t = hrtime(true);
-        try {
-            $call();
-        } catch (\Throwable $e) {
-        }
-        $steps[$name . ' (2nd)'] = hrtime(true) - $t;
     }
     $steps['peak_memory'] = memory_get_peak_usage();
     echo json_encode($steps);
@@ -66,8 +68,16 @@ for ($i = 0; $i < $runs; ++$i) {
 }
 
 foreach ($all as $key => $values) {
+    $failed = array_filter($values, 'is_string');
+    if ($failed !== []) {
+        printf("%-22s failed in %d of %d runs (%s)\n", $key, count($failed), count($values), implode(', ', array_unique($failed)));
+
+        continue;
+    }
+
     sort($values);
-    $median = $values[intdiv(count($values), 2)];
+    $middle = intdiv(count($values), 2);
+    $median = count($values) % 2 === 1 ? $values[$middle] : ($values[$middle - 1] + $values[$middle]) / 2;
     if ($key === 'peak_memory') {
         printf("%-22s %8.0f KiB\n", $key, $median / 1024);
     } else {
