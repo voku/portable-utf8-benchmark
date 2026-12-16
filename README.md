@@ -1,0 +1,66 @@
+# portable-utf8-benchmark
+
+Benchmarks and measurements for [voku/portable-utf8](https://github.com/voku/portable-utf8).
+
+## `run_benchmarks.php`: portable-utf8 vs. patchwork/utf8
+
+```bash
+composer install
+composer bench        # table
+composer bench:json   # build/benchmark-results.json (CI uploads it)
+```
+
+## `versions/`: two versions of portable-utf8, method by method
+
+`versions/compare-versions.sh` installs two versions (a Composer constraint, or a path to a checkout) and runs
+every case of `versions/cases.php` (about 600 calls of public `UTF8` methods: short/long ASCII, UTF-8, HTML,
+invalid UTF-8, mojibake, Windows-1252, emoji) with both, in alternating rounds, in three PHP configurations:
+
+- `full`: ctype, fileinfo, iconv, intl, mbstring
+- `without-mbstring`: ctype, fileinfo, iconv, intl (the mbstring polyfill)
+- `polyfills-only`: ctype, fileinfo (the mbstring, iconv and intl polyfills)
+
+```bash
+versions/compare-versions.sh 6.1.2 ../portable-utf8        # 3 rounds, results in build/versions/<config>.txt
+versions/compare-versions.sh 6.1.2 ../portable-utf8 5 /tmp/cmp
+```
+
+Per case and version, `versions/run.php` keeps the fastest of 7 samples (each at least 5 ms), the first call, an
+md5 of the result and the number of warnings; `versions/merge.php` keeps the fastest round, and
+`versions/compare.php` lists the cases that are slower or faster by a factor (default 1.3), the geometric mean, and
+every case whose result or number of warnings differs. A call that takes longer than 0.2 s is measured once.
+
+Each run installs both projects afresh and merges only its own rounds. A configuration whose loaded extensions do not
+match its list above (e.g. `full` on a PHP without intl) is skipped with a message instead of being measured with a
+polyfill. `run.php`, `merge.php` and `compare.php` exit with an error for a result file that cannot be read, parsed or
+written; `compare.php` also lists the cases that only one version has.
+
+Shared CI runners and cloud machines are noisy: a single round of the same version against itself showed
+differences of up to ±50% for calls under 1 µs. Compare the fastest of several rounds, and treat differences
+below about 1.3x for sub-microsecond calls as noise.
+
+## `footprint/`: what Composer installs
+
+```bash
+php footprint/measure.php <project-dir>     # per package: files, bytes, allocated bytes (4 KiB blocks), zip size
+php footprint/coldstart.php <project-dir>   # new PHP process per run: autoloader + first and second call
+```
+
+Both read the project's `vendor-dir` from its `composer.json` (default `vendor`); `coldstart.php` reports a call that
+throws (e.g. `emoji_encode()` without the emoji data) as failed, not as a timing. `measure.php` measures a package that Composer installed from source (a git clone) as `git archive` of the
+installed commit, which is what a GitHub dist zip contains (without the `export-ignore` paths).
+
+## `micro/`: single code paths
+
+```bash
+php micro/ord-table-vs-ord.php [rounds=7] [pairs=500000]
+```
+
+`ord-table-vs-ord.php` compares the byte-table lookup of portable-utf8 6.x (`self::$ORD[$byte]`, from
+`data/ord.php`) with PHP's `\ord()` (7.0.0, voku/portable-utf8#271) in the two-byte decode step of `utf8_decode()`.
+It needs no Composer install. With `-d opcache.enable_cli=1 -d opcache.opt_debug_level=0x10000` PHP also prints
+the opcodes of both loops.
+
+## Results: 6.1.2 vs. the 7.0.0 candidate (2026-12-16)
+
+The full write-up is in [`results/2026-12-16-7.0.0-candidate.md`](results/2026-12-16-7.0.0-candidate.md).
