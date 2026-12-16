@@ -44,6 +44,17 @@ php footprint/coldstart.php <project-dir>   # new PHP process per run: autoloade
 `measure.php` measures a package that Composer installed from source (a git clone) as `git archive` of the
 installed commit, which is what a GitHub dist zip contains (without the `export-ignore` paths).
 
+## `micro/`: single code paths
+
+```bash
+php micro/ord-table-vs-ord.php [rounds=7] [pairs=500000]
+```
+
+`ord-table-vs-ord.php` compares the byte-table lookup of portable-utf8 6.x (`self::$ORD[$byte]`, from
+`data/ord.php`) with PHP's `\ord()` (7.0.0, voku/portable-utf8#271) in the two-byte decode step of `utf8_decode()`.
+It needs no Composer install. With `-d opcache.enable_cli=1 -d opcache.opt_debug_level=0x10000` PHP also prints
+the opcodes of both loops.
+
 ## Results: 6.1.2 vs. the 7.0.0 candidate (2026-12-16)
 
 The full write-up is in [`results/2026-12-16-7.0.0-candidate.md`](results/2026-12-16-7.0.0-candidate.md).
