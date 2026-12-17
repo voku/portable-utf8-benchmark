@@ -79,3 +79,5 @@ the opcodes of both loops.
 The full write-up is in [`results/2026-12-16-7.0.0-candidate.md`](results/2026-12-16-7.0.0-candidate.md).
 The `--prefer-dist`/`--prefer-source` baselines with lockfiles and the smoke test are in
 [`results/2026-12-17-install-baselines.md`](results/2026-12-17-install-baselines.md).
+The final check of `master` dbac4f3 before the 7.0.0 tag is in
+[`results/2026-12-17-7.0.0-final.md`](results/2026-12-17-7.0.0-final.md).
