@@ -48,8 +48,8 @@ php footprint/smoke.php <project-dir>                      # autoload + 15 calls
 php footprint/coldstart.php <project-dir>                  # new PHP process per run: autoloader + first and second call
 ```
 
-`footprint/projects/` holds consumer projects with a committed `composer.lock` each (6.1.2, the 7.0.0 candidate,
-the candidate with portable-ascii 3.0.0, and the same with the data packages `replace`d). `install.sh` copies one
+`footprint/projects/` holds consumer projects with a committed `composer.lock` each (6.1.2, 7.0.0 with
+portable-ascii 3.0.0, and the same with the data packages `replace`d). `install.sh` copies one
 of them to `<target-dir>` and installs it with `--prefer-dist` or `--prefer-source`.
 
 The scripts read the project's `vendor-dir` from its `composer.json` (default `vendor`).
@@ -81,3 +81,5 @@ The `--prefer-dist`/`--prefer-source` baselines with lockfiles and the smoke tes
 [`results/2026-12-17-install-baselines.md`](results/2026-12-17-install-baselines.md).
 The final check of `master` dbac4f3 before the 7.0.0 tag is in
 [`results/2026-12-17-7.0.0-final.md`](results/2026-12-17-7.0.0-final.md).
+The installs of the released 7.0.0 (with portable-ascii 3.0.0), locked to the tags, are in
+[`results/2026-12-17-7.0.0-release-install.md`](results/2026-12-17-7.0.0-release-install.md).

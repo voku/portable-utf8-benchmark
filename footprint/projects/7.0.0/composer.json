@@ -1,0 +1,11 @@
+{
+    "type": "project",
+    "license": "MIT",
+    "config": {
+        "sort-packages": true
+    },
+    "description": "Consumer of voku/portable-utf8 7.0.0 (with voku/portable-ascii 3.0.0)",
+    "require": {
+        "voku/portable-utf8": "7.0.0"
+    }
+}
