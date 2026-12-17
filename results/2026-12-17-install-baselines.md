@@ -3,6 +3,10 @@
 Reproducible consumer installs for voku/portable-utf8#270 (S0) and the 7.0.0 release check (voku/portable-utf8#275).
 No tag, no release.
 
+> **Update:** 7.0.0 and portable-ascii 3.0.0 are released. The three candidate projects below are replaced by
+> `7.0.0` and `7.0.0-replaced`, locked to the tags: see [the release installs](2026-12-17-7.0.0-release-install.md).
+> The commands and lockfiles of the candidate projects are in the git history (commit 504f4a5).
+
 ## Projects and lockfiles
 
 Each project is a `composer.json` and a committed `composer.lock` under [`footprint/projects/`](../footprint/projects),

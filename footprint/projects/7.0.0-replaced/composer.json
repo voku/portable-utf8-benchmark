@@ -1,0 +1,15 @@
+{
+    "type": "project",
+    "license": "MIT",
+    "config": {
+        "sort-packages": true
+    },
+    "description": "Same as 7.0.0, with the emoji and mapping data packages left out via replace",
+    "require": {
+        "voku/portable-utf8": "7.0.0"
+    },
+    "replace": {
+        "voku/portable-ascii-mapping-data": "*",
+        "voku/portable-utf8-emoji-data": "*"
+    }
+}
