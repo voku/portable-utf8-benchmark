@@ -1,0 +1,12 @@
+{
+    "type": "project",
+    "license": "MIT",
+    "config": {
+        "sort-packages": true
+    },
+    "description": "Consumer of the voku/portable-utf8 7.0.0 candidate (master dbac4f3) with voku/portable-ascii 2.1.1",
+    "require": {
+        "voku/portable-ascii": "2.1.1",
+        "voku/portable-utf8": "dev-master#dbac4f392d486bdfd703ea74c8d25bfad80dc595"
+    }
+}
