@@ -42,13 +42,26 @@ below about 1.3x for sub-microsecond calls as noise.
 ## `footprint/`: what Composer installs
 
 ```bash
-php footprint/measure.php <project-dir>     # per package: files, bytes, allocated bytes (4 KiB blocks), zip size
-php footprint/coldstart.php <project-dir>   # new PHP process per run: autoloader + first and second call
+footprint/install.sh <project> <dist|source> <target-dir>  # composer install --no-dev of a committed lockfile
+php footprint/measure.php <project-dir> [--as-installed]   # per package and vendor dir: files, bytes, allocated bytes (4 KiB blocks), zip size
+php footprint/smoke.php <project-dir>                      # autoload + 15 calls checked against the results of 6.1.2
+php footprint/coldstart.php <project-dir>                  # new PHP process per run: autoloader + first and second call
 ```
 
-Both read the project's `vendor-dir` from its `composer.json` (default `vendor`); `coldstart.php` reports a call that
-throws (e.g. `emoji_encode()` without the emoji data) as failed, not as a timing. `measure.php` measures a package that Composer installed from source (a git clone) as `git archive` of the
-installed commit, which is what a GitHub dist zip contains (without the `export-ignore` paths).
+`footprint/projects/` holds consumer projects with a committed `composer.lock` each (6.1.2, the 7.0.0 candidate,
+the candidate with portable-ascii 3.0.0, and the same with the data packages `replace`d). `install.sh` copies one
+of them to `<target-dir>` and installs it with `--prefer-dist` or `--prefer-source`.
+
+The scripts read the project's `vendor-dir` from its `composer.json` (default `vendor`).
+
+- `coldstart.php` reports a call that throws (e.g. `emoji_encode()` without the emoji data) as failed, not as a
+  timing.
+- `smoke.php` prints the result of a call that needs a package the project replaces, but does not compare it. Any
+  other wrong result or exception makes it exit with 1.
+- `measure.php` measures a package that Composer installed from source (a git clone) as `git archive` of the
+  installed commit, which is what a GitHub dist zip contains (without the `export-ignore` paths). With
+  `--as-installed` it measures every package as it is on disk, `.git` and test files included: use that for a
+  `--prefer-source` install.
 
 ## `micro/`: single code paths
 
@@ -64,3 +77,5 @@ the opcodes of both loops.
 ## Results: 6.1.2 vs. the 7.0.0 candidate (2026-12-16)
 
 The full write-up is in [`results/2026-12-16-7.0.0-candidate.md`](results/2026-12-16-7.0.0-candidate.md).
+The `--prefer-dist`/`--prefer-source` baselines with lockfiles and the smoke test are in
+[`results/2026-12-17-install-baselines.md`](results/2026-12-17-install-baselines.md).
