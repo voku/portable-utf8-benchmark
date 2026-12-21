@@ -1,0 +1,67 @@
+name: 'portable-utf8 regression benchmark'
+description: 'Compares two checkouts of portable-utf8 on real texts and writes the result to the job summary. PHP and Composer must be set up. It never fails because of a slower result.'
+
+inputs:
+  base:
+    description: 'Directory of the checkout to compare with'
+    required: true
+  head:
+    description: 'Directory of the checkout to measure'
+    required: true
+  callgrind:
+    description: 'Count CPU instructions (installs valgrind); "false" for a run with the JIT'
+    required: false
+    default: 'true'
+  repeat:
+    description: 'Processes per case for the time measurement; 0 turns it off'
+    required: false
+    default: '3'
+  php-args:
+    description: 'Arguments of the measured PHP processes, e.g. "-d opcache.enable_cli=1"'
+    required: false
+    default: ''
+  label:
+    description: 'Text after the PHP version in the title of the summary'
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Install valgrind
+      if: ${{ inputs.callgrind == 'true' }}
+      shell: bash
+      run: sudo apt-get update -q && sudo apt-get install -y -q valgrind
+
+    - name: Install the dependencies of both checkouts
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        HEAD: ${{ inputs.head }}
+      run: |
+        for dir in "$BASE" "$HEAD"; do
+          composer update --working-dir="$dir" --no-dev --prefer-dist --no-interaction --no-progress --classmap-authoritative
+        done
+
+    - name: Compare
+      shell: bash
+      env:
+        BASE: ${{ inputs.base }}
+        HEAD: ${{ inputs.head }}
+        CALLGRIND: ${{ inputs.callgrind }}
+        REPEAT: ${{ inputs.repeat }}
+        PHP_ARGS: ${{ inputs.php-args }}
+        LABEL: ${{ inputs.label }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        args=(--repeat="$REPEAT" --php-args="$PHP_ARGS" --json=regression.json)
+        if [[ "$CALLGRIND" == "true" ]]; then args+=(--callgrind); fi
+        php "$ACTION_PATH/run.php" "$BASE" "$HEAD" "${args[@]}" > regression.md
+        {
+          echo "### PHP $(php -r 'echo PHP_VERSION;') $LABEL"
+          echo
+          php -r 'foreach (["intl", "mbstring", "iconv"] as $e) { echo $e, ": ", extension_loaded($e) ? "yes" : "no", "  "; }'
+          echo
+          echo
+          cat regression.md
+        } | tee -a "$GITHUB_STEP_SUMMARY"
