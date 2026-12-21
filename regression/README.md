@@ -24,7 +24,7 @@ php regression/run.php ../utf8-base ../portable-utf8 --filter='^request' --repea
 
 ## How to read the numbers
 
-- **Instructions** decide. They do not depend on the load of the machine: a checkout against itself differs by at most about 1,400 instructions per case. They do not show CPU cache and memory effects; time does.
+- **Instructions** decide. They do not depend on the load of the machine: a checkout against itself differed by at most 1,400 instructions per case (PHP 8.3). A case counts as changed from 2 % and 3,000 instructions. They do not show CPU cache and memory effects; time does.
 - **Time** on a shared CI machine varies by 30 % and more, above all for the first pass, which is a single measurement per process.
 - **First pass**: a fresh process, as a request in PHP-FPM, where static caches start empty. It includes loading the data files the case needs.
 - **Later pass**: the same input again. This is a long-running worker at its best, and flatters every cache: real workers see new text.

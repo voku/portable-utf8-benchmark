@@ -21,6 +21,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: regression-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 env:
   # a pull request here checks the benchmark itself: with voku/portable-utf8#342 against its base, a known difference
   BASE_REF: ${{ inputs.base || '0efa3597291347bd69ee8801a86276a9e7018463' }}
