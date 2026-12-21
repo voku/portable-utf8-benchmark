@@ -39,6 +39,17 @@ Shared CI runners and cloud machines are noisy: a single round of the same versi
 differences of up to ±50% for calls under 1 µs. Compare the fastest of several rounds, and treat differences
 below about 1.3x for sub-microsecond calls as noise.
 
+## `regression/`: a change of portable-utf8 on real texts
+
+What a change costs in real use: the base and the head of a pull request on real texts in 12 languages, as CPU
+instructions (callgrind, independent of the load of the machine) and time. Pull requests of voku/portable-utf8 run
+it through [`regression/action.yml`](regression/action.yml); the workflow "Regression benchmark" here runs it by
+hand on nine PHP configurations. See [`regression/README.md`](regression/README.md).
+
+```bash
+php regression/run.php ../utf8-base ../portable-utf8 --callgrind
+```
+
 ## `footprint/`: what Composer installs
 
 ```bash
@@ -73,6 +84,13 @@ php micro/ord-table-vs-ord.php [rounds=7] [pairs=500000]
 `data/ord.php`) with PHP's `\ord()` (7.0.0, voku/portable-utf8#271) in the two-byte decode step of `utf8_decode()`.
 It needs no Composer install. With `-d opcache.enable_cli=1 -d opcache.opt_debug_level=0x10000` PHP also prints
 the opcodes of both loops.
+
+`function-size.php` prints lines of code, decision points and static variables of functions in several versions of a
+file, to compare the complexity of two implementations:
+
+```bash
+php micro/function-size.php chr,ord base=../utf8-base/src/voku/helper/UTF8.php head=../portable-utf8/src/voku/helper/UTF8.php
+```
 
 ## Results: 6.1.2 vs. the 7.0.0 candidate (2026-12-16)
 
