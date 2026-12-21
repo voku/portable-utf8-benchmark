@@ -12,7 +12,8 @@ declare(strict_types=1);
  *   first pass   empty static caches, as in a new request in PHP-FPM
  *   later pass   the same input again, as in a long-running worker: the best case for a cache
  *
- * --callgrind counts CPU instructions (needs valgrind): first pass = I(1 pass) - I(0 passes), later pass = I(2) - I(1).
+ * --callgrind counts CPU instructions (needs valgrind). The process runs the case twice and calls gc_collect_cycles()
+ * before, between and after; callgrind writes its count at each of these calls, so one process gives both numbers.
  * The counts do not depend on the load of the machine, so these processes run in parallel (--jobs).
  * --repeat times the case in that many processes, one after the other, and keeps the median; --repeat=0 turns it off.
  *
@@ -101,28 +102,35 @@ if ($names === []) {
 $results = [];
 
 if ($callgrind) {
+    $dir = \sys_get_temp_dir() . '/portable-utf8-regression-' . \getmypid();
+    if (!\mkdir($dir, 0700)) {
+        throw new \RuntimeException("Cannot create the directory: $dir");
+    }
     $commands = [];
-    foreach ($names as $name) {
+    foreach ($names as $i => $name) {
         foreach ($checkouts as $side => $checkout) {
-            foreach ([0, 1, 2] as $passes) {
-                $commands["$name|$side|$passes"] = 'valgrind --tool=callgrind --callgrind-out-file=/dev/null '
-                    . $php . \escapeshellarg($checkout) . ' ' . \escapeshellarg($name) . ' ' . $passes;
+            $commands["$i-$side"] = 'valgrind --tool=callgrind --dump-before=zend_gc_collect_cycles --dump-after=zend_gc_collect_cycles --callgrind-out-file='
+                . \escapeshellarg("$dir/$i-$side") . ' ' . $php . \escapeshellarg($checkout) . ' ' . \escapeshellarg($name) . ' count';
+        }
+    }
+    $outputs = run_commands($commands, $jobs);
+    foreach ($names as $i => $name) {
+        foreach ([0, 1] as $side) {
+            // a dump before and after each of the three marks: 3 is the first pass, 5 the second; 2, 4 and 6 are the
+            // garbage collection itself
+            if (!\is_file("$dir/$i-$side.6") || \is_file("$dir/$i-$side.7")) {
+                throw new \RuntimeException("Not six callgrind dumps for $name:\n" . $outputs["$i-$side"]);
+            }
+            foreach (['first_instructions' => 3, 'later_instructions' => 5] as $key => $dump) {
+                if (\preg_match('/^totals: (\d+)/m', (string) \file_get_contents("$dir/$i-$side.$dump"), $m) !== 1) {
+                    throw new \RuntimeException("No instruction count for $name:\n" . $outputs["$i-$side"]);
+                }
+                $results[$name][$key][$side] = (int) $m[1];
             }
         }
     }
-    $instructions = [];
-    foreach (run_commands($commands, $jobs) as $key => $output) {
-        if (\preg_match('/Collected : (\d+)/', $output, $m) !== 1) {
-            throw new \RuntimeException("No instruction count for $key:\n$output");
-        }
-        $instructions[$key] = (int) $m[1];
-    }
-    foreach ($names as $name) {
-        foreach ([0, 1] as $side) {
-            $results[$name]['first_instructions'][$side] = $instructions["$name|$side|1"] - $instructions["$name|$side|0"];
-            $results[$name]['later_instructions'][$side] = $instructions["$name|$side|2"] - $instructions["$name|$side|1"];
-        }
-    }
+    \array_map('unlink', \glob("$dir/*") ?: []);
+    \rmdir($dir);
 }
 
 if ($repeat > 0) {
@@ -143,7 +151,10 @@ if ($repeat > 0) {
             foreach ([0, 1] as $side) {
                 $values = \array_column($runs[$side], $key);
                 \sort($values);
-                $results[$name][$key][$side] = $values[\intdiv(\count($values), 2)];
+                $middle = \intdiv(\count($values), 2);
+                $results[$name][$key][$side] = \count($values) % 2 === 1
+                    ? $values[$middle]
+                    : \round(($values[$middle - 1] + $values[$middle]) / 2, 1);
             }
         }
     }
@@ -230,8 +241,11 @@ if ($changed !== []) {
 echo "<details><summary>All cases</summary>\n\n", $table(\array_keys($results)), "\n</details>\n";
 
 if ($options['json'] !== '') {
-    \file_put_contents($options['json'], \json_encode(
+    $written = \file_put_contents($options['json'], \json_encode(
         ['php' => \PHP_VERSION, 'php_args' => $options['php-args'], 'results' => $results],
         \JSON_PRETTY_PRINT | \JSON_UNESCAPED_UNICODE | \JSON_UNESCAPED_SLASHES
     ) . "\n");
+    if ($written === false) {
+        throw new \RuntimeException("Cannot write the results: {$options['json']}");
+    }
 }

@@ -5,13 +5,14 @@ declare(strict_types=1);
 /*
  * One benchmark process: one case with the portable-utf8 of one checkout (after "composer install").
  *
- *   php bench.php <checkout> names            -> JSON: the names of the cases
- *   php bench.php <checkout> <case> time      -> JSON: first pass, best of the later passes, retained memory
- *   php bench.php <checkout> <case> <passes>  -> runs the case that often, prints nothing (for callgrind)
+ *   php bench.php <checkout> names         -> JSON: the names of the cases
+ *   php bench.php <checkout> <case> time   -> JSON: first pass, best of the later passes, retained memory
+ *   php bench.php <checkout> <case> count  -> runs the case twice, for callgrind: gc_collect_cycles() marks the start
+ *                                             of the first pass and the end of both
  */
 
 if ($argc < 3) {
-    \fwrite(\STDERR, "usage: php bench.php <checkout> names | <checkout> <case> time|<passes>\n");
+    \fwrite(\STDERR, "usage: php bench.php <checkout> names | <checkout> <case> time|count\n");
     exit(2);
 }
 
@@ -28,10 +29,13 @@ if ($argv[2] === 'names') {
 $pass = $cases[$argv[2]]();
 $mode = $argv[3] ?? 'time';
 
-if ($mode !== 'time') {
-    for ($i = (int) $mode; $i > 0; --$i) {
-        $pass();
-    }
+if ($mode === 'count') {
+    \gc_disable(); // no other garbage collection than the three marks
+    \gc_collect_cycles();
+    $pass();
+    \gc_collect_cycles();
+    $pass();
+    \gc_collect_cycles();
     exit(0);
 }
 

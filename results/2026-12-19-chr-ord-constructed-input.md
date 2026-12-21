@@ -1,4 +1,4 @@
-> Moved from voku/portable-utf8 (`build/benchmark/chr-ord/` in voku/portable-utf8#342, commit 086ea61, with the former scripts). The input was constructed: one sentence repeated 40 times, random characters and random bytes. For real texts see `../regression/`.
+> Moved from voku/portable-utf8 (`build/benchmark/chr-ord/` in voku/portable-utf8#342, commit 086ea61, with the former scripts). The input was constructed: one sentence repeated 40 times, random characters and random bytes. For real texts see `../regression/`. Its size tables do not count lines that hold only punctuation; `../micro/function-size.php` does.
 
 # chr() and ord() benchmark results
 
