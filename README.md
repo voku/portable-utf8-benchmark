@@ -50,6 +50,24 @@ hand on nine PHP configurations. See [`regression/README.md`](regression/README.
 php regression/run.php ../utf8-base ../portable-utf8 --callgrind
 ```
 
+## `consumers/`: what a change costs in the packages that use it
+
+[voku/stringy](https://github.com/voku/Stringy) and
+[voku/transliterator-polyfill](https://github.com/voku/transliterator-polyfill) leave their work to portable-utf8 and
+portable-ascii. `consumers/install.sh` installs both with a version or a checkout of each package, and
+`regression/run.php` compares two such directories on `consumers/cases.php`: 23 Stringy methods on short strings in all
+languages, 14 of them in ISO-8859-1, and 7 transliterators.
+
+```bash
+consumers/install.sh build/consumers/base                  # the newest releases
+consumers/install.sh build/consumers/head portable-utf8=../portable-utf8 portable-ascii=../portable-ascii
+php regression/run.php build/consumers/base build/consumers/head --cases=consumers/cases.php --callgrind --repeat=0
+```
+
+A path is a symlink to the checkout, so the next run measures what you changed. With `stringy=../Stringy` or
+`transliterator-polyfill=../transliterator-polyfill`, it compares their changes, too. The first pass of
+`Any-Latin` compiles the rules of ICU and takes some minutes with callgrind; `--filter='^stringy'` leaves it out.
+
 ## `footprint/`: what Composer installs
 
 ```bash
@@ -91,6 +109,11 @@ file, to compare the complexity of two implementations:
 ```bash
 php micro/function-size.php chr,ord base=../utf8-base/src/voku/helper/UTF8.php head=../portable-utf8/src/voku/helper/UTF8.php
 ```
+
+## Results: 7.1.7, Stringy and the transliterator polyfill (2026-12-22)
+
+[`results/2026-12-22-7.1.7-and-consumers.md`](results/2026-12-22-7.1.7-and-consumers.md): what the consumers leave to
+portable-utf8, the fixes for it, and what both cost.
 
 ## Results: 6.1.2 vs. the 7.0.0 candidate (2026-12-16)
 

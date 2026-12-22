@@ -3,51 +3,26 @@
 declare(strict_types=1);
 
 /*
- * The benchmark cases, in four groups:
+ * The benchmark cases, in six groups:
  *
  *   request   what a web request does with one text: clean, validate, search, shorten, escape, build a slug
  *   function  one everyday function on the texts of all languages
+ *   title     one function on short strings: titles, names, form fields, in all languages
+ *   encoding  the same with strings in ISO-8859-1
  *   chr/ord   the functions that call UTF8::chr() or UTF8::ord(), on realistic input
  *   extreme   input that real applications hardly have: the limits of a change, not its typical effect
  *
  * Each case is a function that builds the input and returns the pass to measure. Only the input of the selected case
  * is built. All input is fixed or comes from a seeded generator, so every run and every PHP version gets the same.
+ * What a pass returns is compared between the two checkouts (nothing is returned: not compared).
  */
 
 use voku\helper\UTF8;
 
-/**
- * @return array<string, string> language => text (texts/README.md: source and character statistics)
- */
-function benchmark_texts(): array
-{
-    $texts = [];
-    foreach (['en', 'de', 'fr', 'pl', 'vi', 'el', 'ru', 'ar', 'hi', 'zh', 'ja', 'ko', 'chat'] as $language) {
-        $text = \file_get_contents(__DIR__ . '/texts/' . $language . '.txt');
-        if ($text === false) {
-            throw new \RuntimeException("Cannot read the text: $language");
-        }
-        $texts[$language] = $text;
-    }
-
-    return $texts;
-}
+require_once __DIR__ . '/texts.php';
 
 /**
- * @return string[]
- */
-function benchmark_chars(string $text): array
-{
-    $chars = \preg_split('//u', $text, -1, \PREG_SPLIT_NO_EMPTY);
-    if ($chars === false) {
-        throw new \RuntimeException('The text is not valid UTF-8');
-    }
-
-    return $chars;
-}
-
-/**
- * @return array<string, callable(): (callable(): void)>
+ * @return array<string, callable(): (callable(): (array<int, mixed>|void))>
  */
 function benchmark_cases(): array
 {
@@ -60,42 +35,48 @@ function benchmark_cases(): array
             $title = $lines[0];
             $word = UTF8::substr($lines[2], 3, 6);
 
-            return static function () use ($text, $lines, $title, $word): void {
+            return static function () use ($text, $lines, $title, $word): array {
                 // the form input
                 $title = UTF8::ucfirst(UTF8::trim(UTF8::clean($title, true, true)));
                 $text = UTF8::clean($text, true, true);
                 UTF8::strlen($title);
                 UTF8::strlen($text);
-                UTF8::to_ascii(UTF8::strtolower($title));
                 // the page: a teaser and the escaped paragraphs, a search word in each
-                UTF8::htmlspecialchars(UTF8::str_limit_after_word($text, 160));
+                $results = [
+                    $title,
+                    $text,
+                    UTF8::to_ascii(UTF8::strtolower($title)),
+                    UTF8::htmlspecialchars(UTF8::str_limit_after_word($text, 160)),
+                ];
                 foreach ($lines as $line) {
-                    UTF8::stripos($line, $word);
-                    UTF8::htmlspecialchars($line);
+                    $results[] = UTF8::stripos($line, $word);
+                    $results[] = UTF8::htmlspecialchars($line);
                 }
+
+                return $results;
             };
         };
     }
 
     $functions = [
-        'clean()'                => static function (string $s): void { UTF8::clean($s); },
-        'filter()'               => static function (string $s): void { UTF8::filter($s); },
-        'html_encode()'          => static function (string $s): void { UTF8::html_encode($s); },
-        'html_entity_decode()'   => static function (string $s): void { UTF8::html_entity_decode('<p class="text">' . $s . ' &ndash; &quot;Tom &amp; J&eacute;r&ocirc;me&quot; &#8364;&nbsp;20</p>'); },
-        'is_utf8()'              => static function (string $s): void { UTF8::is_utf8($s); },
-        'str_limit_after_word()' => static function (string $s): void { UTF8::str_limit_after_word($s, 160); },
-        'str_split()'            => static function (string $s): void { UTF8::str_split($s); },
-        'str_titleize()'         => static function (string $s): void { UTF8::str_titleize($s); },
-        'str_to_words()'         => static function (string $s): void { UTF8::str_to_words($s); },
-        'strlen()'               => static function (string $s): void { UTF8::strlen($s); },
-        'strrev()'               => static function (string $s): void { UTF8::strrev($s); },
-        'strtolower()'           => static function (string $s): void { UTF8::strtolower($s); },
-        'strtoupper()'           => static function (string $s): void { UTF8::strtoupper($s); },
-        'substr()'               => static function (string $s): void { UTF8::substr($s, 10, 160); },
-        'to_ascii()'             => static function (string $s): void { UTF8::to_ascii($s); },
-        'to_utf8()'              => static function (string $s): void { UTF8::to_utf8($s); },
-        'ucwords()'              => static function (string $s): void { UTF8::ucwords($s); },
-        'wordwrap()'             => static function (string $s): void { UTF8::wordwrap($s, 75, "\n", true); },
+        'clean()'                => static function (string $s) { return UTF8::clean($s); },
+        'filter()'               => static function (string $s) { return UTF8::filter($s); },
+        'html_encode()'          => static function (string $s) { return UTF8::html_encode($s); },
+        'html_entity_decode()'   => static function (string $s) { return UTF8::html_entity_decode('<p class="text">' . $s . ' &ndash; &quot;Tom &amp; J&eacute;r&ocirc;me&quot; &#8364;&nbsp;20</p>'); },
+        'is_utf8()'              => static function (string $s) { return UTF8::is_utf8($s); },
+        'str_limit_after_word()' => static function (string $s) { return UTF8::str_limit_after_word($s, 160); },
+        'str_split()'            => static function (string $s) { return UTF8::str_split($s); },
+        'str_titleize()'         => static function (string $s) { return UTF8::str_titleize($s); },
+        'str_to_words()'         => static function (string $s) { return UTF8::str_to_words($s); },
+        'strlen()'               => static function (string $s) { return UTF8::strlen($s); },
+        'strrev()'               => static function (string $s) { return UTF8::strrev($s); },
+        'strtolower()'           => static function (string $s) { return UTF8::strtolower($s); },
+        'strtoupper()'           => static function (string $s) { return UTF8::strtoupper($s); },
+        'substr()'               => static function (string $s) { return UTF8::substr($s, 10, 160); },
+        'to_ascii()'             => static function (string $s) { return UTF8::to_ascii($s); },
+        'to_utf8()'              => static function (string $s) { return UTF8::to_utf8($s); },
+        'ucwords()'              => static function (string $s) { return UTF8::ucwords($s); },
+        'wordwrap()'             => static function (string $s) { return UTF8::wordwrap($s, 75, "\n", true); },
     ];
     foreach ($functions as $name => $function) {
         $cases["function: $name"] = static function () use ($function): callable {
@@ -105,12 +86,77 @@ function benchmark_cases(): array
                 $texts[] = \implode('', \array_slice(benchmark_chars($text), 0, 500));
             }
 
-            return static function () use ($texts, $function): void {
+            return static function () use ($texts, $function): array {
+                $results = [];
                 foreach ($texts as $text) {
-                    $function($text);
+                    $results[] = $function($text);
                 }
+
+                return $results;
             };
         };
+    }
+
+    // $e: the encoding of the strings, $w: a word that is in most of the titles, $W: the same in uppercase
+    $functions = [
+        'extract_text()'                         => static function (string $s, string $w, string $W, string $e) { return UTF8::extract_text($s, $w, 20, '...', $e); },
+        'lcfirst()'                              => static function (string $s, string $w, string $W, string $e) { return UTF8::lcfirst($s, $e); },
+        'lcwords()'                              => static function (string $s, string $w, string $W, string $e) { return UTF8::lcwords($s, [$w], '', $e); },
+        'remove_left(), remove_right()'          => static function (string $s, string $w, string $W, string $e) { return UTF8::remove_left(UTF8::remove_right($s, $w, $e), $w, $e); },
+        'str_camelize()'                         => static function (string $s, string $w, string $W, string $e) { return UTF8::str_camelize($s, $e); },
+        'str_dasherize()'                        => static function (string $s, string $w, string $W, string $e) { return UTF8::str_dasherize($s, $e); },
+        'str_isubstr_after_first_separator()'    => static function (string $s, string $w, string $W, string $e) { return UTF8::str_isubstr_after_first_separator($s, $W, $e); },
+        'str_limit()'                            => static function (string $s, string $w, string $W, string $e) { return UTF8::str_limit($s, 10, '...', $e); },
+        'str_limit_after_word()'                 => static function (string $s, string $w, string $W, string $e) { return UTF8::str_limit_after_word($s, 10, '...', $e); },
+        'str_offset_get()'                       => static function (string $s, string $w, string $W, string $e) { return UTF8::str_offset_get($s, 0, $e) . UTF8::str_offset_get($s, -1, $e); },
+        'str_snakeize()'                         => static function (string $s, string $w, string $W, string $e) { return UTF8::str_snakeize($s, $e); },
+        'str_titleize()'                         => static function (string $s, string $w, string $W, string $e) { return UTF8::str_titleize($s, [$w], $e); },
+        'str_titleize_for_humans()'              => static function (string $s, string $w, string $W, string $e) { return UTF8::str_titleize_for_humans($s, [$w], $e); },
+        'str_truncate_safe()'                    => static function (string $s, string $w, string $W, string $e) { return UTF8::str_truncate_safe($s, 10, '...', $e); },
+        'strrev()'                               => static function (string $s, string $w, string $W, string $e) { return UTF8::strrev($s, $e); },
+        'strspn(), strcspn()'                    => static function (string $s, string $w, string $W, string $e) { return UTF8::strspn($s, $w, 0, null, $e) + UTF8::strcspn($s, $w, 0, null, $e); },
+        'strtocasefold()'                        => static function (string $s, string $w, string $W, string $e) { return UTF8::strtocasefold($s, true, false, $e); },
+        'substr(), negative length'              => static function (string $s, string $w, string $W, string $e) { return UTF8::substr($s, 1, -1, $e); },
+        'substr_count_simple(), ignoring case'   => static function (string $s, string $w, string $W, string $e) { return UTF8::substr_count_simple($s, $W, false, $e); },
+        'swapCase()'                             => static function (string $s, string $w, string $W, string $e) { return UTF8::swapCase($s, $e); },
+        'ucfirst()'                              => static function (string $s, string $w, string $W, string $e) { return UTF8::ucfirst($s, $e); },
+        'ucwords(), with exceptions'             => static function (string $s, string $w, string $W, string $e) { return UTF8::ucwords($s, [$w], '', $e); },
+    ];
+    // no "$encoding" parameter
+    $functionsOnlyUtf8 = [
+        'str_contains_all(), ignoring case'      => static function (string $s, string $w, string $W) { return UTF8::str_contains_all($s, [$W, ' '], false); },
+        'str_contains_any()'                     => static function (string $s, string $w) { return UTF8::str_contains_any($s, ['?', '!', $w]); },
+        'str_replace_first(), str_replace_last()' => static function (string $s, string $w) { return UTF8::str_replace_first($w, '-', UTF8::str_replace_last($w, '-', $s)); },
+        'str_ireplace()'                         => static function (string $s, string $w, string $W) { return UTF8::str_ireplace($W, '<b>' . $w . '</b>', $s); },
+    ];
+    foreach (['title' => $functions + $functionsOnlyUtf8, 'encoding' => $functions] as $group => $groupFunctions) {
+        foreach ($groupFunctions as $name => $function) {
+            $cases["$group: $name"] = static function () use ($group, $function): callable {
+                // 20 titles of each text; ISO-8859-1 has all letters of two of them
+                $input = [];
+                foreach ($group === 'encoding' ? ['en', 'de'] : \array_keys(benchmark_texts()) as $language) {
+                    $titles = benchmark_titles($language, 20);
+                    $words = \array_count_values(\explode(' ', \implode(' ', $titles)));
+                    \arsort($words);
+                    $word = (string) \key($words);
+                    foreach ($titles as $title) {
+                        $strings = [$title, $word, \mb_strtoupper($word, 'UTF-8')];
+                        $input[] = $group === 'encoding'
+                            ? \array_merge(\array_map(static function (string $s): string { return (string) \mb_convert_encoding($s, 'ISO-8859-1', 'UTF-8'); }, $strings), ['ISO-8859-1'])
+                            : \array_merge($strings, ['UTF-8']);
+                    }
+                }
+
+                return static function () use ($input, $function): array {
+                    $results = [];
+                    foreach ($input as [$title, $word, $wordUppercase, $encoding]) {
+                        $results[] = $function($title, $word, $wordUppercase, $encoding);
+                    }
+
+                    return $results;
+                };
+            };
+        }
     }
 
     foreach (['de', 'ru', 'zh'] as $language) {
