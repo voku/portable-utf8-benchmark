@@ -23,7 +23,7 @@ repositories=''
 for argument in "$@"; do
     package="${argument%%=*}"
     value="${argument#*=}"
-    if [ -z "${VERSION[$package]+x}" ] || [ "$package" = "$argument" ]; then
+    if [ -z "${VERSION[$package]+x}" ] || [ "$package" = "$argument" ] || [ -z "$value" ]; then
         echo "Unknown package, or no value: $argument" >&2
         exit 2
     fi
@@ -35,7 +35,8 @@ for argument in "$@"; do
             0.*) value="${newest%.*}.9999" ;;
             *) value="${newest%%.*}.9999.0" ;;
         esac
-        repositories+="$(printf '{"type":"path","url":"%s","options":{"symlink":true,"versions":{"voku/%s":"%s"}}},' "$path" "$package" "$value")"
+        url="$(php -r 'echo json_encode($argv[1], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);' -- "$path")"
+        repositories+="$(printf '{"type":"path","url":%s,"options":{"symlink":true,"versions":{"voku/%s":"%s"}}},' "$url" "$package" "$value")"
     fi
     VERSION[$package]="$value"
 done

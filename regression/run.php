@@ -129,12 +129,13 @@ foreach ($names as $i => $name) {
         }
         $values[$side] = \array_map('base64_decode', $encoded);
     }
-    foreach ($values[0] as $k => $value) {
-        if ($value !== $values[1][$k]) {
-            $differences[$name][] = [$value, $values[1][$k]];
+    $all = $values[0] + $values[1]; // a checkout can give more results than the other one
+    foreach ($all as $k => $value) {
+        if (($values[0][$k] ?? null) !== ($values[1][$k] ?? null)) {
+            $differences[$name][] = [$values[0][$k] ?? null, $values[1][$k] ?? null];
         }
     }
-    $results[$name]['different_results'] = [\count($differences[$name] ?? []), \count($values[0])];
+    $results[$name]['different_results'] = [\count($differences[$name] ?? []), \count($all)];
 }
 
 if ($callgrind) {
@@ -283,8 +284,19 @@ if ($differences !== []) {
 
         return '`` ' . \str_replace(['|', '`'], ['\\|', "'"], $part) . ' ``';
     };
+    $text = static function (?string $serialized): string {
+        if ($serialized === null) {
+            return '(missing)';
+        }
+        $value = \unserialize($serialized, ['allowed_classes' => false]);
+
+        return \is_string($value) ? $value : $serialized;
+    };
     foreach ($differences as $name => $pairs) {
-        [$base, $head] = $pairs[0];
+        [$base, $head] = \array_map($text, $pairs[0]);
+        if ($base === $head) { // only the types differ
+            [$base, $head] = $pairs[0];
+        }
         $position = \strspn($base ^ $head, "\0");
         echo "| $name | ", \count($pairs), ' of ', $results[$name]['different_results'][1], ' | ',
             $excerpt($base, $position), ' | ', $excerpt($head, $position), " |\n";
