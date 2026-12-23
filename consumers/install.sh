@@ -35,7 +35,7 @@ for argument in "$@"; do
             0.*) value="${newest%.*}.9999" ;;
             *) value="${newest%%.*}.9999.0" ;;
         esac
-        url="$(php -r 'echo json_encode($argv[1], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);' -- "$path")"
+        url="$(php -r 'echo json_encode($argv[1], JSON_UNESCAPED_SLASHES);' -- "$path")"
         repositories+="$(printf '{"type":"path","url":%s,"options":{"symlink":true,"versions":{"voku/%s":"%s"}}},' "$url" "$package" "$value")"
     fi
     VERSION[$package]="$value"
