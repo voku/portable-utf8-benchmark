@@ -3,31 +3,43 @@
 declare(strict_types=1);
 
 /*
- * One benchmark process: one case with the portable-utf8 of one checkout (after "composer install").
+ * One benchmark process: one case with the code of one checkout (after "composer install").
  *
- *   php bench.php <checkout> names         -> JSON: the names of the cases
- *   php bench.php <checkout> <case> time   -> JSON: first pass, best of the later passes, retained memory
- *   php bench.php <checkout> <case> count  -> runs the case twice, for callgrind: gc_collect_cycles() marks the start
- *                                             of the first pass and the end of both
+ *   php bench.php <cases.php> <checkout> names          -> JSON: the names of the cases
+ *   php bench.php <cases.php> <checkout> <case> time    -> JSON: first pass, best of the later passes, retained memory
+ *   php bench.php <cases.php> <checkout> <case> count   -> runs the case twice, for callgrind: gc_collect_cycles() marks
+ *                                                          the start of the first pass and the end of both
+ *   php bench.php <cases.php> <checkout> <case> results -> JSON: the results of the first pass, each serialized and
+ *                                                          in base64
  */
 
-if ($argc < 3) {
-    \fwrite(\STDERR, "usage: php bench.php <checkout> names | <checkout> <case> time|count\n");
+if ($argc < 4) {
+    \fwrite(\STDERR, "usage: php bench.php <cases.php> <checkout> names | <cases.php> <checkout> <case> time|count|results\n");
     exit(2);
 }
 
-require $argv[1] . '/vendor/autoload.php';
-require __DIR__ . '/cases.php';
+// old releases use what new PHP versions deprecate, and give warnings that later releases do not: no text in the output
+\error_reporting(\E_ALL & ~\E_DEPRECATED & ~\E_WARNING);
+
+require $argv[2] . '/vendor/autoload.php';
+require $argv[1];
 
 $cases = benchmark_cases();
 
-if ($argv[2] === 'names') {
+if ($argv[3] === 'names') {
     echo \json_encode(\array_keys($cases)), "\n";
     exit(0);
 }
 
-$pass = $cases[$argv[2]]();
-$mode = $argv[3] ?? 'time';
+$pass = $cases[$argv[3]]();
+$mode = $argv[4] ?? 'time';
+
+if ($mode === 'results') {
+    echo \json_encode(\array_map(static function ($result): string {
+        return \base64_encode(\serialize($result));
+    }, $pass() ?? [])), "\n";
+    exit(0);
+}
 
 if ($mode === 'count') {
     \gc_disable(); // no other garbage collection than the three marks

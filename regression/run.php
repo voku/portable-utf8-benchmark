@@ -3,10 +3,11 @@
 declare(strict_types=1);
 
 /*
- * Compares two checkouts of portable-utf8 (each after "composer install") on the cases of cases.php.
+ * Compares two checkouts of portable-utf8 (each after "composer install") on the cases of cases.php. With --cases, any
+ * two directories with a vendor/autoload.php on the cases of another file, e.g. ../consumers/cases.php.
  *
  *   php run.php <base checkout> <head checkout> [--filter=regex] [--callgrind] [--repeat=3] [--jobs=N] \
- *       [--threshold=2] [--php-args="-d opcache.enable_cli=1 ..."] [--json=out.json]
+ *       [--threshold=2] [--php-args="-d opcache.enable_cli=1 ..."] [--json=out.json] [--cases=cases.php]
  *
  * Every measurement is a fresh process:
  *   first pass   empty static caches, as in a new request in PHP-FPM
@@ -17,10 +18,11 @@ declare(strict_types=1);
  * The counts do not depend on the load of the machine, so these processes run in parallel (--jobs).
  * --repeat times the case in that many processes, one after the other, and keeps the median; --repeat=0 turns it off.
  *
- * Prints Markdown: the geometric mean per group, the cases that changed by at least --threshold percent, all cases.
+ * Prints Markdown: the geometric mean per group, the cases that changed by at least --threshold percent, the cases
+ * with different results, all cases.
  */
 
-$options = ['filter' => '', 'repeat' => '3', 'jobs' => '', 'threshold' => '2', 'php-args' => '', 'json' => ''];
+$options = ['filter' => '', 'repeat' => '3', 'jobs' => '', 'threshold' => '2', 'php-args' => '', 'json' => '', 'cases' => __DIR__ . '/cases.php'];
 $callgrind = false;
 $checkouts = [];
 foreach (\array_slice($argv, 1) as $arg) {
@@ -42,7 +44,14 @@ if (\count($checkouts) !== 2 || (!$callgrind && $repeat < 1)) {
 }
 $jobs = \max(1, (int) ($options['jobs'] !== '' ? $options['jobs'] : \trim((string) \shell_exec('nproc'))));
 
-$php = \escapeshellarg(\PHP_BINARY) . ' ' . $options['php-args'] . ' ' . \escapeshellarg(__DIR__ . '/bench.php') . ' ';
+$casesFile = \realpath($options['cases']);
+if ($casesFile === false) {
+    \fwrite(\STDERR, "No such file: {$options['cases']}\n");
+    exit(2);
+}
+
+$php = \escapeshellarg(\PHP_BINARY) . ' ' . $options['php-args'] . ' ' . \escapeshellarg(__DIR__ . '/bench.php') . ' '
+    . \escapeshellarg($casesFile) . ' ';
 
 /**
  * Runs shell commands, at most $jobs at a time.
@@ -100,6 +109,34 @@ if ($names === []) {
 }
 
 $results = [];
+
+// Where the two checkouts give different results, their cost does not compare like with like. This comes first, as it
+// runs every case once: with opcache.file_cache in --php-args, the measurements below find all files in that cache.
+$commands = [];
+foreach ($names as $i => $name) {
+    foreach ($checkouts as $side => $checkout) {
+        $commands["$i-$side"] = $php . \escapeshellarg($checkout) . ' ' . \escapeshellarg($name) . ' results';
+    }
+}
+$outputs = run_commands($commands, $jobs);
+$differences = [];
+foreach ($names as $i => $name) {
+    $values = [];
+    foreach ([0, 1] as $side) {
+        $encoded = \json_decode($outputs["$i-$side"], true);
+        if (!\is_array($encoded)) {
+            throw new \RuntimeException("Unexpected output of $name:\n" . $outputs["$i-$side"]);
+        }
+        $values[$side] = \array_map('base64_decode', $encoded);
+    }
+    $all = $values[0] + $values[1]; // a checkout can give more results than the other one
+    foreach ($all as $k => $value) {
+        if (($values[0][$k] ?? null) !== ($values[1][$k] ?? null)) {
+            $differences[$name][] = [$values[0][$k] ?? null, $values[1][$k] ?? null];
+        }
+    }
+    $results[$name]['different_results'] = [\count($differences[$name] ?? []), \count($all)];
+}
 
 if ($callgrind) {
     $dir = \sys_get_temp_dir() . '/portable-utf8-regression-' . \getmypid();
@@ -237,6 +274,34 @@ echo "\n", \count($changed), ' of ', \count($results), " cases changed by at lea
     . ($callgrind ? 'instructions' : 'time') . "), the largest change first:\n\n";
 if ($changed !== []) {
     echo $table(\array_keys($changed)), "\n";
+}
+if ($differences !== []) {
+    echo \count($differences), " cases give different results, with the first difference of each:\n\n",
+        "| case | different results | base | head |\n| --- | ---: | --- | --- |\n";
+    // the first differing byte with some text around it; what is not printable ASCII is escaped
+    $excerpt = static function (?string $value, int $position): string {
+        if ($value === null) {
+            return '(missing)'; // without backticks, so it is not the text "(missing)"
+        }
+        $part = \addcslashes(\substr($value, \max(0, $position - 20), 40), "\0..\37\177..\377\\");
+
+        return '`` ' . \str_replace(['|', '`'], ['\\|', "'"], $part) . ' ``';
+    };
+    $text = static function (?string $serialized): ?string {
+        $value = $serialized === null ? null : \unserialize($serialized, ['allowed_classes' => false]);
+
+        return \is_string($value) ? $value : $serialized;
+    };
+    foreach ($differences as $name => $pairs) {
+        [$base, $head] = \array_map($text, $pairs[0]);
+        if ($base === $head) { // only the types differ
+            [$base, $head] = $pairs[0];
+        }
+        $position = \strspn((string) $base ^ (string) $head, "\0");
+        echo "| $name | ", \count($pairs), ' of ', $results[$name]['different_results'][1], ' | ',
+            $excerpt($base, $position), ' | ', $excerpt($head, $position), " |\n";
+    }
+    echo "\n";
 }
 echo "<details><summary>All cases</summary>\n\n", $table(\array_keys($results)), "\n</details>\n";
 
