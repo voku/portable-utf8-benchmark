@@ -279,25 +279,25 @@ if ($differences !== []) {
     echo \count($differences), " cases give different results, with the first difference of each:\n\n",
         "| case | different results | base | head |\n| --- | ---: | --- | --- |\n";
     // the first differing byte with some text around it; what is not printable ASCII is escaped
-    $excerpt = static function (string $value, int $position): string {
+    $excerpt = static function (?string $value, int $position): string {
+        if ($value === null) {
+            return '(missing)'; // without backticks, so it is not the text "(missing)"
+        }
         $part = \addcslashes(\substr($value, \max(0, $position - 20), 40), "\0..\37\177..\377\\");
 
         return '`` ' . \str_replace(['|', '`'], ['\\|', "'"], $part) . ' ``';
     };
-    $text = static function (?string $serialized): string {
-        if ($serialized === null) {
-            return '(missing)';
-        }
-        $value = \unserialize($serialized, ['allowed_classes' => false]);
+    $text = static function (?string $serialized): ?string {
+        $value = $serialized === null ? null : \unserialize($serialized, ['allowed_classes' => false]);
 
         return \is_string($value) ? $value : $serialized;
     };
     foreach ($differences as $name => $pairs) {
         [$base, $head] = \array_map($text, $pairs[0]);
-        if ($base === $head && !\in_array(null, $pairs[0], true)) { // only the types differ
+        if ($base === $head) { // only the types differ
             [$base, $head] = $pairs[0];
         }
-        $position = \strspn($base ^ $head, "\0");
+        $position = \strspn((string) $base ^ (string) $head, "\0");
         echo "| $name | ", \count($pairs), ' of ', $results[$name]['different_results'][1], ' | ',
             $excerpt($base, $position), ' | ', $excerpt($head, $position), " |\n";
     }
