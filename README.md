@@ -55,8 +55,8 @@ php regression/run.php ../utf8-base ../portable-utf8 --callgrind
 [voku/stringy](https://github.com/voku/Stringy) and
 [voku/transliterator-polyfill](https://github.com/voku/transliterator-polyfill) leave their work to portable-utf8 and
 portable-ascii. `consumers/install.sh` installs both with a version or a checkout of each package, and
-`regression/run.php` compares two such directories on `consumers/cases.php`: 23 Stringy methods on short strings in all
-languages, 14 of them in ISO-8859-1, and 7 transliterators.
+`regression/run.php` compares two such directories on `consumers/cases.php`: 26 cases of Stringy methods on short
+strings, in all languages and again in ISO-8859-1, and 7 transliterators.
 
 ```bash
 consumers/install.sh build/consumers/base                  # the newest releases
@@ -109,6 +109,11 @@ file, to compare the complexity of two implementations:
 ```bash
 php micro/function-size.php chr,ord base=../utf8-base/src/voku/helper/UTF8.php head=../portable-utf8/src/voku/helper/UTF8.php
 ```
+
+## Results: other encodings in 7.2.0 and Stringy 8.3.0 (2026-12-23)
+
+[`results/2026-12-23-7.2.0-encodings.md`](results/2026-12-23-7.2.0-encodings.md): what the right result for encodings
+other than UTF-8 costs, and that UTF-8 does not pay for it.
 
 ## Results: 7.1.7, Stringy and the transliterator polyfill (2026-12-22)
 
