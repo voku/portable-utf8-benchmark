@@ -110,6 +110,11 @@ file, to compare the complexity of two implementations:
 php micro/function-size.php chr,ord base=../utf8-base/src/voku/helper/UTF8.php head=../portable-utf8/src/voku/helper/UTF8.php
 ```
 
+## Results: other encodings in 7.2.0 and Stringy 8.3.0 (2026-12-23)
+
+[`results/2026-12-23-7.2.0-encodings.md`](results/2026-12-23-7.2.0-encodings.md): what the right result for encodings
+other than UTF-8 costs, and that UTF-8 does not pay for it.
+
 ## Results: 7.1.7, Stringy and the transliterator polyfill (2026-12-22)
 
 [`results/2026-12-22-7.1.7-and-consumers.md`](results/2026-12-22-7.1.7-and-consumers.md): what the consumers leave to

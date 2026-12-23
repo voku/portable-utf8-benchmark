@@ -99,7 +99,7 @@ function benchmark_cases(): array
 
     // $e: the encoding of the strings, $w: a word that is in most of the titles, $W: the same in uppercase
     $functions = [
-        'collapse_whitespace()'                  => static function (string $s, string $w, string $W, string $e) { return UTF8::collapse_whitespace($s, $e); },
+        'collapse_whitespace()'                  => static function (string $s, string $w, string $W, string $e) { return UTF8::collapse_whitespace(" $s  $s", $e); },
         'extract_text()'                         => static function (string $s, string $w, string $W, string $e) { return UTF8::extract_text($s, $w, 20, '...', $e); },
         'has_lowercase(), has_uppercase()'       => static function (string $s, string $w, string $W, string $e) { return (UTF8::has_lowercase($s, $e) ? '1' : '0') . (UTF8::has_uppercase($s, $e) ? '1' : '0'); },
         'is_alpha(), is_blank()'                 => static function (string $s, string $w, string $W, string $e) { return (UTF8::is_alpha($s, $e) ? '1' : '0') . (UTF8::is_blank($s, $e) ? '1' : '0'); },
@@ -125,7 +125,7 @@ function benchmark_cases(): array
         'substr(), negative length'              => static function (string $s, string $w, string $W, string $e) { return UTF8::substr($s, 1, -1, $e); },
         'substr_count_simple(), ignoring case'   => static function (string $s, string $w, string $W, string $e) { return UTF8::substr_count_simple($s, $W, false, $e); },
         'swapCase()'                             => static function (string $s, string $w, string $W, string $e) { return UTF8::swapCase($s, $e); },
-        'trim()'                                 => static function (string $s, string $w, string $W, string $e) { return UTF8::trim($s, null, $e); },
+        'trim()'                                 => static function (string $s, string $w, string $W, string $e) { return UTF8::trim(" $s ", null, $e); },
         'ucfirst()'                              => static function (string $s, string $w, string $W, string $e) { return UTF8::ucfirst($s, $e); },
         'ucwords(), with exceptions'             => static function (string $s, string $w, string $W, string $e) { return UTF8::ucwords($s, [$w], '', $e); },
     ];
