@@ -6,8 +6,8 @@ What does a change in [voku/portable-utf8](https://github.com/voku/portable-utf8
 | --- | --- |
 | `request` | What a web request does with one text: clean, validate, search, shorten, escape, slug. **Look here first.** |
 | `function` | 18 everyday functions, each on a passage of every text. |
-| `title` | 26 functions on short strings, as in titles, names and form fields: 20 different ones of every text. Most of them are the functions that [voku/Stringy](https://github.com/voku/Stringy) calls. |
-| `encoding` | 22 of them on the same kind of strings in ISO-8859-1, on the English and the German text. |
+| `title` | 33 functions on short strings, as in titles, names and form fields: 20 different ones of every text. Most of them are the functions that [voku/Stringy](https://github.com/voku/Stringy) calls. |
+| `encoding` | 29 of them on the same kind of strings in ISO-8859-1, on the English and the German text. |
 | `chr/ord` | The functions that call `UTF8::chr()` or `UTF8::ord()`, on realistic input (characters of real texts, a select box with the flags of all countries, alphabets). |
 | `extreme` | Random characters, random bytes, 4096 CJK characters: the limits of a change. No real application looks like this, so do not decide by these numbers alone. |
 

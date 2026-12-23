@@ -29,33 +29,33 @@ function benchmark_cases(): array
     $methods = [
         'at(), offsetGet()'                     => static function (Stringy $s): string { return $s->at(-1) . $s[0]; },
         'camelize()'                            => static function (Stringy $s): string { return (string) $s->camelize(); },
+        'chars(), words(), lines()'             => static function (Stringy $s): string { return \implode('|', $s->chars()) . \implode('|', $s->words()) . \implode('|', $s->lines()); },
+        'contains(), containsAny()'             => static function (Stringy $s, string $w, string $W): string { return ($s->contains($W, false) ? '1' : '0') . ($s->containsAny(['?', '!', $w]) ? '1' : '0'); },
         'dasherize()'                           => static function (Stringy $s): string { return (string) $s->dasherize(); },
         'first(), last()'                       => static function (Stringy $s): string { return $s->first(3) . $s->last(3); },
+        'hexEncode()'                           => static function (Stringy $s): string { return (string) $s->hexEncode(); },
+        'in(), ignoring case'                   => static function (Stringy $s, string $w, string $W): string { return $s->in('foo ' . $W . ' bar', false) ? '1' : '0'; },
+        'isAlpha(), isBlank(), hasUpperCase()'  => static function (Stringy $s): string { return ($s->isAlpha() ? '1' : '0') . ($s->isBlank() ? '1' : '0') . ($s->hasUpperCase() ? '1' : '0'); },
+        'nth()'                                 => static function (Stringy $s): string { return (string) $s->nth(2); },
         'removeLeft(), removeRight()'           => static function (Stringy $s, string $w): string { return (string) $s->removeLeft($w)->removeRight($w); },
+        'replace(), ignoring case'              => static function (Stringy $s, string $w, string $W): string { return (string) $s->replace($W, '<b>' . $w . '</b>', false); },
         'replaceFirst(), replaceLast()'         => static function (Stringy $s, string $w): string { return (string) $s->replaceFirst($w, '-')->replaceLast($w, '-'); },
         'reverse()'                             => static function (Stringy $s): string { return (string) $s->reverse(); },
         'safeTruncate()'                        => static function (Stringy $s): string { return (string) $s->safeTruncate(12, '...'); },
         'shortenAfterWord()'                    => static function (Stringy $s): string { return (string) $s->shortenAfterWord(12, '...'); },
-        'swapCase()'                            => static function (Stringy $s): string { return (string) $s->swapCase(); },
-        'titleize()'                            => static function (Stringy $s, string $w): string { return (string) $s->titleize([$w]); },
-        'toLowerCase(), toUpperCase()'          => static function (Stringy $s): string { return $s->toLowerCase() . $s->toUpperCase(); },
-        'underscored()'                         => static function (Stringy $s): string { return (string) $s->underscored(); },
-        'upperCaseFirst(), lowerCaseFirst()'    => static function (Stringy $s): string { return $s->upperCaseFirst() . $s->lowerCaseFirst(); },
-    ];
-    // methods without a parameter for the encoding in portable-utf8 or portable-ascii
-    $methodsOnlyUtf8 = [
-        'contains(), containsAny()'             => static function (Stringy $s, string $w, string $W): string { return ($s->contains($W, false) ? '1' : '0') . ($s->containsAny(['?', '!', $w]) ? '1' : '0'); },
-        'in(), ignoring case'                   => static function (Stringy $s, string $w, string $W): string { return $s->in('foo ' . $W . ' bar', false) ? '1' : '0'; },
-        'nth()'                                 => static function (Stringy $s): string { return (string) $s->nth(2); },
-        'replace(), ignoring case'              => static function (Stringy $s, string $w, string $W): string { return (string) $s->replace($W, '<b>' . $w . '</b>', false); },
         'slugify()'                             => static function (Stringy $s): string { return (string) $s->slugify(); },
         'slugify(), with replacements'          => static function (Stringy $s): string { return (string) $s->slugify('_', 'en', ['&' => 'and', '@' => 'at']); },
         'snakeCase(), studlyCase()'             => static function (Stringy $s): string { return $s->snakeCase() . $s->studlyCase(); },
+        'swapCase()'                            => static function (Stringy $s): string { return (string) $s->swapCase(); },
+        'titleize()'                            => static function (Stringy $s, string $w): string { return (string) $s->titleize([$w]); },
+        'toLowerCase(), toUpperCase()'          => static function (Stringy $s): string { return $s->toLowerCase() . $s->toUpperCase(); },
         'trim(), collapseWhitespace()'          => static function (Stringy $s): string { return (string) $s->trim()->collapseWhitespace(); },
+        'underscored()'                         => static function (Stringy $s): string { return (string) $s->underscored(); },
+        'upperCaseFirst(), lowerCaseFirst()'    => static function (Stringy $s): string { return $s->upperCaseFirst() . $s->lowerCaseFirst(); },
         'urlify()'                              => static function (Stringy $s): string { return (string) $s->urlify(); },
     ];
-    foreach (['stringy' => $methods + $methodsOnlyUtf8, 'stringy latin1' => $methods] as $group => $groupMethods) {
-        foreach ($groupMethods as $name => $method) {
+    foreach (['stringy', 'stringy latin1'] as $group) {
+        foreach ($methods as $name => $method) {
             $cases["$group: $name"] = static function () use ($group, $method): callable {
                 $latin1 = $group === 'stringy latin1'; // it has all letters of two of the texts
                 $input = [];

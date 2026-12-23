@@ -99,7 +99,10 @@ function benchmark_cases(): array
 
     // $e: the encoding of the strings, $w: a word that is in most of the titles, $W: the same in uppercase
     $functions = [
+        'collapse_whitespace()'                  => static function (string $s, string $w, string $W, string $e) { return UTF8::collapse_whitespace($s, $e); },
         'extract_text()'                         => static function (string $s, string $w, string $W, string $e) { return UTF8::extract_text($s, $w, 20, '...', $e); },
+        'has_lowercase(), has_uppercase()'       => static function (string $s, string $w, string $W, string $e) { return (UTF8::has_lowercase($s, $e) ? '1' : '0') . (UTF8::has_uppercase($s, $e) ? '1' : '0'); },
+        'is_alpha(), is_blank()'                 => static function (string $s, string $w, string $W, string $e) { return (UTF8::is_alpha($s, $e) ? '1' : '0') . (UTF8::is_blank($s, $e) ? '1' : '0'); },
         'lcfirst()'                              => static function (string $s, string $w, string $W, string $e) { return UTF8::lcfirst($s, $e); },
         'lcwords()'                              => static function (string $s, string $w, string $W, string $e) { return UTF8::lcwords($s, [$w], '', $e); },
         'remove_left(), remove_right()'          => static function (string $s, string $w, string $W, string $e) { return UTF8::remove_left(UTF8::remove_right($s, $w, $e), $w, $e); },
@@ -110,15 +113,19 @@ function benchmark_cases(): array
         'str_limit_after_word()'                 => static function (string $s, string $w, string $W, string $e) { return UTF8::str_limit_after_word($s, 10, '...', $e); },
         'str_offset_get()'                       => static function (string $s, string $w, string $W, string $e) { return UTF8::str_offset_get($s, 0, $e) . UTF8::str_offset_get($s, -1, $e); },
         'str_snakeize()'                         => static function (string $s, string $w, string $W, string $e) { return UTF8::str_snakeize($s, $e); },
+        'str_split()'                            => static function (string $s, string $w, string $W, string $e) { return \implode('|', UTF8::str_split($s, 1, false, true, $e)); },
         'str_titleize()'                         => static function (string $s, string $w, string $W, string $e) { return UTF8::str_titleize($s, [$w], $e); },
         'str_titleize_for_humans()'              => static function (string $s, string $w, string $W, string $e) { return UTF8::str_titleize_for_humans($s, [$w], $e); },
+        'str_to_lines(), str_to_words()'         => static function (string $s, string $w, string $W, string $e) { return \implode('|', UTF8::str_to_lines($s, false, null, $e)) . \implode('|', UTF8::str_to_words($s, '', false, null, $e)); },
         'str_truncate_safe()'                    => static function (string $s, string $w, string $W, string $e) { return UTF8::str_truncate_safe($s, 10, '...', $e); },
         'strrev()'                               => static function (string $s, string $w, string $W, string $e) { return UTF8::strrev($s, $e); },
         'strspn(), strcspn()'                    => static function (string $s, string $w, string $W, string $e) { return UTF8::strspn($s, $w, 0, null, $e) + UTF8::strcspn($s, $w, 0, null, $e); },
         'strtocasefold()'                        => static function (string $s, string $w, string $W, string $e) { return UTF8::strtocasefold($s, true, false, $e); },
+        'strtolower(), strtoupper()'             => static function (string $s, string $w, string $W, string $e) { return UTF8::strtolower($s, $e) . UTF8::strtoupper($s, $e); },
         'substr(), negative length'              => static function (string $s, string $w, string $W, string $e) { return UTF8::substr($s, 1, -1, $e); },
         'substr_count_simple(), ignoring case'   => static function (string $s, string $w, string $W, string $e) { return UTF8::substr_count_simple($s, $W, false, $e); },
         'swapCase()'                             => static function (string $s, string $w, string $W, string $e) { return UTF8::swapCase($s, $e); },
+        'trim()'                                 => static function (string $s, string $w, string $W, string $e) { return UTF8::trim($s, null, $e); },
         'ucfirst()'                              => static function (string $s, string $w, string $W, string $e) { return UTF8::ucfirst($s, $e); },
         'ucwords(), with exceptions'             => static function (string $s, string $w, string $W, string $e) { return UTF8::ucwords($s, [$w], '', $e); },
     ];
