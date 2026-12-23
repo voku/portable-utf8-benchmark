@@ -294,7 +294,7 @@ if ($differences !== []) {
     };
     foreach ($differences as $name => $pairs) {
         [$base, $head] = \array_map($text, $pairs[0]);
-        if ($base === $head) { // only the types differ
+        if ($base === $head && !\in_array(null, $pairs[0], true)) { // only the types differ
             [$base, $head] = $pairs[0];
         }
         $position = \strspn($base ^ $head, "\0");
